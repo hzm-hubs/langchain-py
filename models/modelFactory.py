@@ -30,7 +30,7 @@ class ModelSelf:
         # print(f"助手: {response.content}")
         print(f"{response.content}")
         self.messages.append(AIMessage(content=response.content))
-        return response.content
+        return response.content if response.content else "抱歉，我无法处理这个请求"
 
     def stream(self, user_input: str, **kwargs) -> str:
         self.messages.append(HumanMessage(content=user_input))
@@ -40,6 +40,7 @@ class ModelSelf:
                 print(chunk.content, end="")
                 response += chunk.content
         self.messages.append(AIMessage(content=response))
+
     def reset(self):
         self.messages = []
 
