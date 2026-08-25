@@ -1,18 +1,19 @@
-import sys,os
+from langchain_deepseek import ChatDeepSeek
+from dotenv import load_dotenv
+import os
 
-# 1. 获取 folder_A 的绝对路径
-modelPath = os.path.abspath(os.path.join(os.path.dirname(__file__),'..',"model-init"))
-
-# 2. 将该路径加入 Python 的模块搜索队列中
-if modelPath not in sys.path:
-    sys.path.append(modelPath)
-
-# 3. 此时可以直接导入 folder_A 里的模块了
-from source import model
+load_dotenv(override=True)
 
 from langchain.agents import create_agent
 from langchain.agents.middleware import PIIMiddleware
 
+model = ChatDeepSeek(
+    model="deepseek-v4-flash",
+    api_key=os.getenv('DEEPSEEK_API_KEY'),
+    base_url=os.getenv('DEEPSEEK_BASE_URL')
+)
+
+# PIIMiddleware 中间件能够检测常见的个人身份信息（PII）类型，并采用可配置的策略来处理这些信息。它能够检测用户输入和代理输出中的电子邮件、信用卡、IP地址、MAC地址和网址。
 agent = create_agent(
     model=model,
     tools=[],

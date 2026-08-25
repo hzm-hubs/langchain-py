@@ -95,7 +95,6 @@ assistant = create_agent(
 messages = []
 
 ### 调用
-
 def main():
     while True:
         user_input = input("有什么可以帮您：\n")
@@ -113,7 +112,6 @@ def main():
         # response = assistant.invoke({
         #     "messages": messages
         # })
-
         # last_msg = response['messages'][-1]
         # if last_msg.type == "ai" and last_msg.content:
         #     print(f"{last_msg.content}")
@@ -121,7 +119,7 @@ def main():
         # else:
         #     print("抱歉，我无法处理这个请求")
 
-        # 流式调用
+        # 流式
         # ``updates`` 模式返回的是按节点名分组的状态更新，例如
         # {"model": {"messages": [...]}}，并没有顶层 ``messages`` 键。
         # 使用 ``messages`` 模式可以直接得到模型产生的消息分块和元数据。
@@ -130,7 +128,9 @@ def main():
         for message_chunk, metadata in assistant.stream(
             {"messages": messages},
             stream_mode="messages",
-        ):
+        ):  
+            # 每次返回的是一个元组 (AIMessageChunk, metadata)
+            # message_chunk 包含 内容、additional_kwargs信息， metadata 返回当前节点、执行位置等信息
             # 工具节点也会产生消息；这里只打印 model 节点最终回复的文本分块。
             if metadata.get("langgraph_node") != "model":
                 continue
@@ -143,8 +143,6 @@ def main():
         # stream 不会修改外部的 messages 列表；保存最终文本以保留下一轮上下文。
         if response_parts:
             messages.append(AIMessage(content="".join(response_parts)))
-
-
 
 if __name__ == "__main__":
     main()

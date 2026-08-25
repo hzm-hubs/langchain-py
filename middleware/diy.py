@@ -1,19 +1,23 @@
-import sys,os
 
-# 1. 获取 folder_A 的绝对路径
-modelPath = os.path.abspath(os.path.join(os.path.dirname(__file__),'..',"model-init"))
-
-# 2. 将该路径加入 Python 的模块搜索队列中
-if modelPath not in sys.path:
-    sys.path.append(modelPath)
-
-# 3. 此时可以直接导入 folder_A 里的模块了
-from source import model
 
 from langchain.agents import create_agent,AgentState
-from langchain.agents.middleware import PIIMiddleware,before_agent
+from langchain.agents.middleware import PIIMiddleware,before_agent,AgentMiddleware
 from langgraph.runtime import Runtime
 from typing import Any
+
+
+from langchain_deepseek import ChatDeepSeek
+from dotenv import load_dotenv
+import os
+
+load_dotenv(override=True)
+
+model = ChatDeepSeek(
+    model="deepseek-v4-flash",
+    api_key=os.getenv('DEEPSEEK_API_KEY'),
+    base_url=os.getenv('DEEPSEEK_BASE_URL')
+)
+
 # 装饰器 自定义
 @before_agent
 def before_agent_middleware(state:AgentState,runtime:Runtime) -> dict[str,Any] | None:
@@ -30,10 +34,10 @@ class Milldleware1(AgentMiddleware):
 
 class Milldleware2(AgentMiddleware):
     def before_model(self,state,runtime):
-        print("[中间件1] before_model")
+        print("[中间件2] before_model")
         return None
     def after_model(self,state,runtime):
-        print('[中间件1] after_model')
+        print('[中间件2] after_model')
 
 agent = create_agent(
     model=model,
@@ -43,6 +47,25 @@ agent = create_agent(
         Milldleware2()
     ]
 )
+
+messages = [{
+    "content": "您好，夸我下",
+    "role": "user"
+}]
+
+response = agent.invoke({
+    "messages": messages
+})
+
+last_msg = response['messages'][-1]
+if last_msg.type == "ai" and last_msg.content:
+    print(f"{last_msg.content}")
+    messages.append({
+        "content": last_msg.content,
+        "role": "ai"
+    })
+else:
+    print("抱歉，我无法处理这个请求")
 
 # 中间件调用顺序像洋葱结构
 # [中间件1] before_model
