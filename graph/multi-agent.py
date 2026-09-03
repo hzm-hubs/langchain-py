@@ -83,10 +83,11 @@ for agent in ['research','writing','review']:
 graph = builder.compile()
     
 # 测试多 Agent 协作
+print ("=== 开始多 Agent 协作 ===")
 result = graph.invoke({
-    "messages": [HumanMessage(content="请帮我写一篇关于 Python 装饰器的简短介绍文章")]
+    "messages": [HumanMessage(content="请帮我写一篇关于 北京 的简短介绍文章")]
 })
 
 print("=== 多 Agent 协作完成 ===")
 for i, msg in enumerate(result["messages"]):
-    print(f"\n[{i+1}] {msg.type}: {msg.content[:150]}...")
+    print(f"\n[{i+1}] {msg.type}: {msg.content[:300]}...")
