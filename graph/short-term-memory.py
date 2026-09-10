@@ -11,7 +11,7 @@ load_dotenv(override=True)
 
 
 model = init_chat_model(
-    model="deepseek-v4-flash",
+    model="deepseek-flash",
     model_provider="deepseek",
     api_key=os.getenv('DEEPSEEK_API_KEY'),
     base_url=os.getenv('DEEPSEEK_BASE_URL')

@@ -6,7 +6,7 @@ import os
 load_dotenv(override=True)
 
 class ModelSelf:
-    def __init__(self, model="deepseek-v4-flash", keyName='DEEPSEEK_API_KEY', baseName='DEEPSEEK_BASE_URL'):
+    def __init__(self, model="deepseek-flash", keyName='DEEPSEEK_API_KEY', baseName='DEEPSEEK_BASE_URL'):
         self.model = ChatDeepSeek(
             model=model,
             api_key=os.getenv(keyName),

@@ -12,7 +12,7 @@ import math
 load_dotenv()
 
 model = ChatDeepSeek(
-    model="deepseek-v4-flash",
+    model="deepseek-flash",
     api_key=os.getenv("DEEPSEEK_API_KEY"),
     base_url=os.getenv("DEEPSEEK_BASE_URL"),
 )
