@@ -1,6 +1,6 @@
 import os
 from dotenv import load_dotenv
-from langchain_openai import ChatOpenAI
+from langchain_deepseek import ChatDeepSeek
 from langchain_community.embeddings import HuggingFaceEmbeddings
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
@@ -12,10 +12,10 @@ from langchain.text_splitter import RecursiveCharacterTextSplitter
 load_dotenv()
 
 # 初始化模型和 Embedding
-llm = ChatOpenAI(
-    model=os.getenv('DEEPSEEK_MODEL', 'deepseek-v4-pro'),
-    openai_api_key=os.getenv('DEEPSEEK_API_KEY'),
-    openai_api_base=os.getenv('DEEPSEEK_BASE_URL', 'https://api.deepseek.com'),
+model = ChatDeepSeek(
+    model="deepseek-flash",
+    api_key=os.getenv('DEEPSEEK_API_KEY'),
+    base_url=os.getenv('DEEPSEEK_BASE_URL')
 )
 
 # 使用免费的本地 Embedding 模型（首次运行会自动下载）

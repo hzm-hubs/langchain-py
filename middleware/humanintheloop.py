@@ -7,6 +7,7 @@ load_dotenv(override=True)
 from langchain.agents import create_agent
 from langchain.agents.middleware import HumanInTheLoopMiddleware
 from langgraph.checkpoint.memory import InMemorySaver
+# from langgraph.checkpoint.sqlite import SqliteSaver #SQLite 持久化存储 （适合本地项目）
 from langchain_core.messages import HumanMessage,AIMessage,SystemMessage
 from langgraph.types import Command
 
@@ -58,8 +59,8 @@ system_prompt = """
 6. 始终使用中文，回答简洁、友好。
 """
 
-# HITL 需要它保存“工具调用前”的图状态，之后才能人工决定并恢复执行
-# 声明一个内存级存储实例用于村粗消息数据,使用该功能后就不用用户侧自己记录对话历史了
+# HITL 需要它保存“工具调用前”的图状态,所以使用了 checkPointer ，之后才能人工决定并恢复执行
+# 声明一个内存级存储实例用于存储消息数据,使用该功能后就不用用户侧自己记录对话历史了
 checkPointer = InMemorySaver() 
 
 # 人为授权，批准、拒绝
