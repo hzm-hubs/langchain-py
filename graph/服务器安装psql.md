@@ -8,7 +8,7 @@
 
 ##### 检查服务器防火墙是否限制 5432
 
-##### 进入 postgresql 安装位置，修改 postgresql.conf 将服务监听 ip 设置为 *
+##### 进入 postgresql 安装位置(/var/lib/pgsql/18/data)，修改 postgresql.conf 将服务监听 ip 设置为 *
 ```
 listen_addresses = '*'
 ```

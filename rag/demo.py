@@ -1,19 +1,20 @@
 import os
 from dotenv import load_dotenv
-from langchain_deepseek import ChatDeepSeek
-from langchain_community.embeddings import HuggingFaceEmbeddings
+from langchain.chat_models import init_chat_model
+from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.runnables import RunnablePassthrough
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_community.vectorstores import FAISS
-from langchain.text_splitter import RecursiveCharacterTextSplitter
 
 # 加载环境变量
 load_dotenv()
 
 # 初始化模型和 Embedding
-model = ChatDeepSeek(
+model = init_chat_model(
     model="deepseek-flash",
+    model_provider="deepseek",
     api_key=os.getenv('DEEPSEEK_API_KEY'),
     base_url=os.getenv('DEEPSEEK_BASE_URL')
 )
@@ -22,6 +23,7 @@ model = ChatDeepSeek(
 embeddings = HuggingFaceEmbeddings(
     model_name="sentence-transformers/all-MiniLM-L6-v2"
 )
+
 
 # --- 1. 准备知识文档 ---
 # 实际项目中，这些文档可以从文件、网页、数据库等加载
@@ -61,9 +63,11 @@ def format_docs(docs):
 rag_chain = (
     {"context": retriever | format_docs, "question": RunnablePassthrough()}
     | rag_prompt
-    | llm
+    | model
     | StrOutputParser()
 )
+
+print("RAG 链已构建完成，可以开始提问。")
 
 # --- 6. 测试 RAG ---
 question = "LangChain 的核心组件有哪些？"
