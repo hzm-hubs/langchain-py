@@ -7,6 +7,7 @@ from langchain_core.output_parsers import StrOutputParser
 from langchain_core.runnables import RunnablePassthrough
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_community.vectorstores import FAISS
+from rag.local_document import load_local_document
 
 # 加载环境变量
 load_dotenv()
@@ -35,6 +36,7 @@ documents = [
     "LangGraph 是 LangChain 团队推出的新框架，专门用于构建复杂的多步骤 AI 代理工作流。",
     "LangSmith 是 LangChain 的可观测性平台，用于调试、测试和监控 LLM 应用。",
 ]
+# documents = load_local_document("data/你的文档.pdf")
 
 # --- 2. 文本切片 ---
 text_splitter = RecursiveCharacterTextSplitter(
