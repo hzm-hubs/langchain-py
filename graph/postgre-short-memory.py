@@ -21,7 +21,7 @@ model = init_chat_model(
 # 以 postgres 借助数据库实现长期记忆
 # 请将连接字符串中的 user, password, host, port, dbname 替换为你自己的信息
 # DB_URI = "postgresql://langgraph_user:1233@localhost:5432/langgraph_db?sslmode=disable"
-DB_URL = f"postgresql://{os.getenv('POSTGRESQL_USERNAME')}:{os.getenv('POSTGRESQL_PASSWORD')}@{os.getenv('POSTGRESQL_URL')}/postdb?sslmode=disable"
+d = f"postgresql://{os.getenv('POSTGRESQL_USERNAME')}:{os.getenv('POSTGRESQL_PASSWORD')}@{os.getenv('POSTGRESQL_URL')}/postdb?sslmode=disable"
 
 print('开始连接数据库')
 

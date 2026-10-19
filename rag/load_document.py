@@ -10,6 +10,7 @@ def load_local_document(file_path: str) -> list[Document]:
 
     if path.suffix.lower() == ".pdf":
         reader = PdfReader(path)
+        print(f"正在处理 PDF 文件：{path}")
         return [
             Document(
                 page_content=page.extract_text() or "",
@@ -25,6 +26,7 @@ def load_local_document(file_path: str) -> list[Document]:
 
     if path.suffix.lower() == ".docx":
         word_document = WordDocument(path)
+        print(f"正在处理 Word 文件：{path}")
         content = "\n".join(
             paragraph.text
             for paragraph in word_document.paragraphs

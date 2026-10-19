@@ -19,6 +19,9 @@ from langchain_postgres import PGEngine, PGVectorStore
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from sentence_transformers import SentenceTransformer
 
+from pathlib import Path
+from load_document import load_local_document
+
 
 class SentenceTransformerEmbeddings(Embeddings):
     """将 sentence-transformers 模型适配为 LangChain Embeddings 接口。"""
@@ -50,26 +53,35 @@ def build_connection_url() -> str:
 
 
 def build_documents() -> list[Document]:
-    """示例知识库；实际使用时可替换为 PDF、网页或数据库加载的文档。"""
-    source_documents = [
-        Document(
-            page_content="""LangChain 是一个用于构建大语言模型应用的开源框架。
-它提供模型、提示词、检索、工具与 Agent 等组件，用于组合复杂的 AI 应用。""",
-            metadata={"source": "langchain_intro", "category": "framework"},
-        ),
-        Document(
-            page_content="""RAG（检索增强生成）会先从向量库检索与问题最相关的文档片段，
-再把这些片段作为上下文交给大语言模型生成回答，从而减少无依据回答。""",
-            metadata={"source": "rag_intro", "category": "rag"},
-        ),
-        Document(
-            page_content="""LangGraph 用于构建具备状态、分支、循环、持久化与人工审批能力的 Agent 工作流。
-它适合需要多步骤编排的复杂任务。""",
-            metadata={"source": "langgraph_intro", "category": "agent"},
-        ),
-    ]
+#     """示例知识库；实际使用时可替换为 PDF、网页或数据库加载的文档。"""
+#     source_documents = [
+#         Document(
+#             page_content="""LangChain 是一个用于构建大语言模型应用的开源框架。
+# 它提供模型、提示词、检索、工具与 Agent 等组件，用于组合复杂的 AI 应用。""",
+#             metadata={"source": "langchain_intro", "category": "framework"},
+#         ),
+#         Document(
+#             page_content="""RAG（检索增强生成）会先从向量库检索与问题最相关的文档片段，
+# 再把这些片段作为上下文交给大语言模型生成回答，从而减少无依据回答。""",
+#             metadata={"source": "rag_intro", "category": "rag"},
+#         ),
+#         Document(
+#             page_content="""LangGraph 用于构建具备状态、分支、循环、持久化与人工审批能力的 Agent 工作流。
+# 它适合需要多步骤编排的复杂任务。""",
+#             metadata={"source": "langgraph_intro", "category": "agent"},
+#         ),
+#     ]
 
-    splitter = RecursiveCharacterTextSplitter(chunk_size=120, chunk_overlap=20)
+#     splitter = RecursiveCharacterTextSplitter(chunk_size=120, chunk_overlap=20)
+
+    pdf_path = Path(__file__).resolve().parent.parent.parent.parent/"知识文档"/"毛选"/"毛泽东选集.docx"
+    source_documents = load_local_document(str(pdf_path))
+    if not source_documents:
+        raise ValueError("PDF 未提取到文字，请检查是否为扫描版文件")
+    splitter = RecursiveCharacterTextSplitter(
+        chunk_size=500,
+        chunk_overlap=80,
+    )
     return splitter.split_documents(source_documents)
 
 
