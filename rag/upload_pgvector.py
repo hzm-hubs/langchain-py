@@ -8,9 +8,12 @@
     CREATE EXTENSION IF NOT EXISTS vector;
 """
 
+import asyncio
+import hashlib
 import os
 from typing import Iterable
 from urllib.parse import quote_plus
+from uuid import NAMESPACE_URL, uuid5
 
 from dotenv import load_dotenv
 from langchain_core.documents import Document
@@ -18,6 +21,7 @@ from langchain_core.embeddings import Embeddings
 from langchain_postgres import PGEngine, PGVectorStore
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from sentence_transformers import SentenceTransformer
+from sqlalchemy import create_engine, inspect, text
 
 from pathlib import Path
 from load_document import load_local_document
@@ -90,40 +94,111 @@ def print_uploaded_documents(documents: Iterable[Document]) -> None:
         print(f"[{index}] {document.metadata} | {document.page_content}")
 
 
+def find_new_documents(connection, table_name: str, documents: list[Document]):
+    """按片段正文去重，兼容之前使用其他 ID 上传的记录。
+
+    同一正文只保留首次出现的来源元数据；不会删除或覆盖已有文档。
+    表名由 SQLAlchemy 方言引用，正文使用绑定参数。
+    """
+    unique = {}
+    empty_count = 0
+    for document in documents:
+        if not document.page_content.strip():
+            empty_count += 1
+            continue
+        unique.setdefault(document.page_content, document)
+
+    quoted_table = connection.dialect.identifier_preparer.quote_identifier(table_name)
+    statement = text(
+        f'SELECT content FROM public.{quoted_table} WHERE content = ANY(:contents)'
+    )
+    candidates = list(unique)
+    pending = []
+    # 分批查询，不加载整个远程知识库，也不会重新计算已入库片段的向量。
+    for start in range(0, len(candidates), 100):
+        batch = candidates[start:start + 100]
+        existing = set(connection.execute(statement, {"contents": batch}).scalars())
+        pending.extend(unique[content] for content in batch if content not in existing)
+
+    ids = [
+        str(uuid5(NAMESPACE_URL, "rag-content:" + hashlib.sha256(
+            document.page_content.encode("utf-8")
+        ).hexdigest()))
+        for document in pending
+    ]
+    return pending, ids, len(documents) - len(pending) - empty_count, empty_count
+
+
 def main() -> None:
-    load_dotenv(override=True)
+    load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=True)
 
-    embedding_model = SentenceTransformerEmbeddings(
-        os.getenv("EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
-    )
     table_name = os.getenv("PGVECTOR_TABLE", "rag_demo_documents")
+    if not table_name.strip():
+        raise ValueError("PGVECTOR_TABLE 不能为空，请填写不含 schema 前缀的表名")
     documents = build_documents()
-    document_ids = [f"rag-demo-{index}" for index in range(len(documents))]
+    if not documents:
+        print("没有可上传的文档片段，已跳过入库。")
+        return
 
-    # PGEngine/PGVectorStore 来自 langchain-postgres，而不是 langchain_community。
-    engine = PGEngine.from_connection_string(url=build_connection_url())
-    engine.init_vectorstore_table(
-        table_name=table_name,
-        vector_size=embedding_model.dimension,
-    )
-    vector_store = PGVectorStore.create_sync(
-        engine=engine,
-        table_name=table_name,
-        embedding_service=embedding_model,
-    )
+    url = build_connection_url()
+    database = create_engine(url)
+    engine = None
+    try:
+        # has_table 只查询数据库元数据；已有表时不再执行 CREATE EXTENSION/CREATE TABLE。
+        with database.connect() as connection:
+            table_exists = inspect(connection).has_table(table_name, schema="public")
+            if table_exists:
+                print(f"复用已有向量表：public.{table_name}")
+                pending, document_ids, skipped, empty_count = find_new_documents(
+                    connection, table_name, documents
+                )
+            else:
+                pending, document_ids, skipped, empty_count = None, None, 0, 0
 
-    # 使重复运行该示例不会反复插入相同的演示文档。
-    vector_store.delete(ids=document_ids)
-    vector_store.add_documents(documents=documents, ids=document_ids)
+        if table_exists and not pending:
+            print(f"没有新增内容：跳过重复片段 {skipped} 个、空白片段 {empty_count} 个。")
+            return
 
-    print(f"已上传 {len(documents)} 个文本片段到远程表：{table_name}")
-    print_uploaded_documents(documents)
+        embedding_model = SentenceTransformerEmbeddings(
+            os.getenv("EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
+        )
+        engine = PGEngine.from_connection_string(url=url)
+        if not table_exists:
+            engine.init_vectorstore_table(
+                table_name=table_name,
+                vector_size=embedding_model.dimension,
+            )
+            print(f"已创建向量表：public.{table_name}")
+            with database.connect() as connection:
+                pending, document_ids, skipped, empty_count = find_new_documents(
+                    connection, table_name, documents
+                )
 
-    # 上传后立刻做一次检索，验证远程向量库可读。
-    query = "LangGraph 适合解决什么问题？"
-    results = vector_store.similarity_search(query, k=2)
-    print(f"\n检索测试：{query}")
-    print_uploaded_documents(results)
+        vector_store = PGVectorStore.create_sync(
+            engine=engine,
+            table_name=table_name,
+            embedding_service=embedding_model,
+        )
+        # 稳定 UUID 兼容默认 ID 列；分批上传后，重跑可以跳过已成功的批次。
+        for start in range(0, len(pending), 64):
+            vector_store.add_documents(
+                documents=pending[start:start + 64],
+                ids=document_ids[start:start + 64],
+            )
+            print(f"上传进度：{min(start + 64, len(pending))}/{len(pending)}")
+        print(f"已上传 {len(pending)} 个新增片段，跳过重复 {skipped} 个、空白 {empty_count} 个。")
+        print_uploaded_documents(pending)
+
+        query = "LangGraph 适合解决什么问题？"
+        results = vector_store.similarity_search(query, k=2)
+        print(f"\n检索测试：{query}")
+        print_uploaded_documents(results)
+    finally:
+        try:
+            if engine is not None:
+                asyncio.run(engine.close())
+        finally:
+            database.dispose()
 
 
 if __name__ == "__main__":
